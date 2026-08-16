@@ -22,7 +22,7 @@ console = Console()
 
 LOCAL_URL = "http://127.0.0.1:8080/v1/chat/completions"
 CLOUD_URL = "https://openrouter.ai/api/v1/chat/completions"
-CLOUD_KEY = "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"
+CLOUD_KEY = os.environ.get("CLOUD_KEY")
 CLOUD_MODEL = "google/gemini-2.0-flash-lite-001"
 LOCAL_MODEL = "gemma-4"
 BRIDGE = "/tmp/voice_bridge.txt"
@@ -65,7 +65,7 @@ def web_search(query):
             pass 
             
     try:
-        from ddgs import DDGS
+        from duckduckgo_search import DDGS
         with DDGS() as ddgs:
             results = list(ddgs.text(query, max_results=5, region='uz-uz', safesearch='moderate'))
             if not results: return "Hech qanday natija topilmadi."

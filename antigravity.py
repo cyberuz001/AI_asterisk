@@ -3,7 +3,7 @@ import sys, os, requests, subprocess, json, wave
 from datetime import datetime
 
 GEMMA_URL = "https://openrouter.ai/api/v1/chat/completions"
-CLOUD_KEY = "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"
+CLOUD_KEY = os.environ.get("CLOUD_KEY")
 MODEL_PATH = "/usr/share/asterisk/vosk-model"
 BRIDGE_FILE = "/tmp/voice_bridge.txt"
 EDGE_TTS = "/home/user/gemma-telegram-bot/venv/bin/edge-tts"
@@ -80,7 +80,7 @@ def web_search(query):
             
     # DDGS NORMAL SEARCH
     try:
-        from ddgs import DDGS
+        from duckduckgo_search import DDGS
         with DDGS() as ddgs:
             results = list(ddgs.text(query, max_results=3, region='uz-uz', safesearch='moderate'))
             if not results: return "Qidiruv natija topmadi."

@@ -1,12 +1,12 @@
 import telebot, requests, subprocess, os, json
 
-TOKEN = "8205822654:AAH_lEsf3Sf81azYD9rdPm2t8end1Y5k7ak"
+TOKEN = os.environ.get("TOKEN")
 GEMMA_URL = "http://127.0.0.1:8080/v1/chat/completions"
 CLOUD_URL = "https://openrouter.ai/api/v1/chat/completions"
-CLOUD_KEY = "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"
+CLOUD_KEY = os.environ.get("CLOUD_KEY")
 CLOUD_MODEL = "google/gemini-2.0-flash-lite-001"
 OWNER_IDS = [5775880996, 646302987]
-USE_CLOUD = True
+USER_MODE = {}
 
 SYSTEM_PROMPT = """Siz Astro — to'liq avtonom super AI Agent. Siz serverda ishlaysiz.
 MAJBURIY QOIDALAR:
@@ -46,9 +46,10 @@ def ai_chat(uid, text, extra=""):
     
     for _ in range(10):
         try:
-            url = CLOUD_URL if USE_CLOUD else GEMMA_URL
-            mdl = CLOUD_MODEL if USE_CLOUD else "gemma-4"
-            hdrs = {"Authorization": f"Bearer {CLOUD_KEY}"} if USE_CLOUD else {}
+            use_cloud = USER_MODE.get(uid, True)
+            url = CLOUD_URL if use_cloud else GEMMA_URL
+            mdl = CLOUD_MODEL if use_cloud else "gemma-4"
+            hdrs = {"Authorization": f"Bearer {CLOUD_KEY}"} if use_cloud else {}
             r = requests.post(url, json={"model": mdl, "messages": hist, "max_tokens": 2048, "temperature": 0.1, "tools": TOOLS}, timeout=90, headers=hdrs).json()
             if "choices" not in r: return f"API Xato: {str(r)[:300]}"
             m = r['choices'][0]['message']
@@ -59,13 +60,16 @@ def ai_chat(uid, text, extra=""):
                     args = json.loads(tc['function']['arguments'])
                     if fn == "run_terminal": res = run_cmd(args.get('command',''))
                     elif fn == "read_file":
-                        try: res = open(args.get('path','')).read()[:5000]
+                        try:
+                            with open(args.get('path', '')) as f:
+                                res = f.read()[:5000]
                         except Exception as e: res = str(e)
                     elif fn == "write_file":
                         try:
                             p = args.get('path','')
                             os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
-                            open(p,'w').write(args.get('content',''))
+                            with open(p, 'w') as f:
+                                f.write(args.get('content',''))
                             res = f"Yaratildi: {p}"
                         except Exception as e: res = str(e)
                     else: res = "?"
@@ -86,13 +90,13 @@ def start(m):
 @bot.message_handler(commands=['cloud'])
 def cloud(m):
     if m.from_user.id in OWNER_IDS:
-        global USE_CLOUD; USE_CLOUD = True
+        USER_MODE[m.from_user.id] = True
         bot.reply_to(m, f"⚡ OpenRouter ({CLOUD_MODEL})")
 
 @bot.message_handler(commands=['local'])
 def local(m):
     if m.from_user.id in OWNER_IDS:
-        global USE_CLOUD; USE_CLOUD = False
+        USER_MODE[m.from_user.id] = False
         bot.reply_to(m, "🖥️ Lokal Gemma")
 
 @bot.message_handler(commands=['clear'])
@@ -108,7 +112,8 @@ def doc(m):
         fi = bot.get_file(m.document.file_id); data = bot.download_file(fi.file_path)
         os.makedirs("/tmp/tg_files", exist_ok=True)
         sp = f"/tmp/tg_files/{m.document.file_name}"
-        open(sp, 'wb').write(data)
+        with open(sp, 'wb') as f:
+            f.write(data)
         w = bot.reply_to(m, "📄 Tahlil...")
         bot.edit_message_text(ai_chat(m.from_user.id, m.caption or f"Tahlil qiling: {m.document.file_name}", f"[Fayl: {sp}]"), m.chat.id, w.message_id)
         _send_files(m)
@@ -121,7 +126,8 @@ def photo(m):
         fi = bot.get_file(m.photo[-1].file_id); data = bot.download_file(fi.file_path)
         os.makedirs("/tmp/tg_files", exist_ok=True)
         sp = f"/tmp/tg_files/photo_{m.photo[-1].file_id}.jpg"
-        open(sp, 'wb').write(data)
+        with open(sp, 'wb') as f:
+            f.write(data)
         w = bot.reply_to(m, "🖼️ Ko'rilmoqda...")
         bot.edit_message_text(ai_chat(m.from_user.id, m.caption or "Rasm tahlil", f"[Rasm: {sp}]"), m.chat.id, w.message_id)
     except: pass
@@ -143,7 +149,8 @@ def _send_files(m):
                 fp = os.path.join(d, f)
                 if os.path.isfile(fp) and f.endswith(('.xlsx','.csv','.pdf','.py','.json','.txt','.docx')):
                     if time.time() - os.path.getmtime(fp) < 30:
-                        bot.send_document(m.chat.id, open(fp, 'rb'))
+                        with open(fp, 'rb') as doc_file:
+                            bot.send_document(m.chat.id, doc_file)
         except: pass
 
 if __name__ == "__main__":
